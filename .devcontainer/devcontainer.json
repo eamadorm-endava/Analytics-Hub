@@ -1,0 +1,55 @@
+// For format details, see https://aka.ms/devcontainer.json. For config options, see the
+// README at: https://github.com/devcontainers/templates/tree/main/src/python
+{
+    "name": "Debian 13 (Trixie) - Hardened Dev",
+    // Or use a Dockerfile or Docker Compose file. More info: https://containers.dev/guide/dockerfile
+    // "image": "debian:trixie",
+    "build": {
+        "dockerfile": "Dockerfile"
+    },
+    "runArgs": [
+        "--gpus",
+        "all"
+    ],
+    // Features to add to the dev container. More info: https://containers.dev/features.
+    // "features": {},
+    "features": {
+        //git is already installed in debian 13
+        "ghcr.io/devcontainers/features/terraform:1": {
+            "version": "latest",
+            "tflint": "latest",
+            "terragrunt": "latest"
+        },
+        "ghcr.io/joshuanianji/devcontainer-features/google-cloud-cli:1": {},
+        "ghcr.io/postfinance/devcontainer-features/make:1": {},
+        "ghcr.io/va-h/devcontainers-features/uv:1": {
+            "version": "latest"
+        },
+        "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
+            "moby": false
+        },
+        "ghcr.io/devcontainers/features/node:2": {},
+        "ghcr.io/devcontainers/features/github-cli:1": {}
+    },
+    // To use ssh credentials 
+    // "mounts": []
+    // Use 'forwardPorts' to make a list of ports inside the container available locally.
+    "forwardPorts": [
+        3000,
+        5173,
+        8001,
+        5432
+    ],
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "ms-toolsai.jupyter",
+                "ms-python.python",
+                "bierner.markdown-mermaid",
+                "hashicorp.terraform"
+            ]
+        }
+    }
+    // Uncomment to connect as root instead. More info: https://aka.ms/dev-containers-non-root.
+    // "remoteUser": "root"
+}
