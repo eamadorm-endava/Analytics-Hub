@@ -14,7 +14,7 @@ source = { virtual = "." }
 
 [package.dev-dependencies]
 analytics-hub = [
-    { name = "google-cloud-bigquery-data-exchange" },
+    { name = "google-cloud-bigquery-analyticshub" },
     { name = "loguru" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
@@ -27,7 +27,7 @@ dev = [
 
 [package.metadata.requires-dev]
 analytics-hub = [
-    { name = "google-cloud-bigquery-data-exchange", specifier = ">=0.9.1" },
+    { name = "google-cloud-bigquery-analyticshub", specifier = ">=0.9.1" },
     { name = "loguru", specifier = ">=0.8.0" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
@@ -370,7 +370,7 @@ wheels = [
 ]
 
 [[package]]
-name = "google-cloud-bigquery-data-exchange"
+name = "google-cloud-bigquery-analyticshub"
 version = "0.9.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
@@ -381,9 +381,9 @@ dependencies = [
     { name = "proto-plus" },
     { name = "protobuf" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c3/e5/750cd8a9604edb85105093f26edde822be420317e24873e9c6e64a3b305a/google_cloud_bigquery_data_exchange-0.9.1.tar.gz", hash = "sha256:85386b6963fcaa92ae8fce35873edebe8df16a628ea064af74ba4e077c45e32c", size = 77378, upload-time = "2026-10-01T18:15:08.486Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f6/52/5a7062d30116ad4a362bb917c67597515a5312fd06eb6a2d1c6e990e408b/google_cloud_bigquery_analyticshub-0.9.1.tar.gz", hash = "sha256:a1b435fbeb19018100de71385b670589190031f07226f04cecd898cc16ff3953", size = 113357, upload-time = "2026-10-01T18:15:04.586Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/cb/50/c81fb823655e2d317bac6f9e0e6a633ed2190cac1d3f381cd8270f118c42/google_cloud_bigquery_data_exchange-0.9.1-py3-none-any.whl", hash = "sha256:9878f02321872ee8cdeaeb84031e5ad4121f3153158afd7cb28d29d5b5cf2d03", size = 64826, upload-time = "2026-10-01T18:08:32.558Z" },
+    { url = "https://files.pythonhosted.org/packages/60/13/60e7082a1977fe2b9a7340d3a481c10ce48fcf9da46abbb8bb399155eb51/google_cloud_bigquery_analyticshub-0.9.1-py3-none-any.whl", hash = "sha256:03e2b7716c4c0fffb5c5981eea3b0593cf3e82a28db1c5371340c10b3d5e914e", size = 92274, upload-time = "2026-10-01T18:08:28.201Z" },
 ]
 
 [[package]]
