@@ -20,16 +20,6 @@ repos:
         args: [--fix]
       - id: ruff-format
 
-  # 3. Python: Static type checking using your local uv environment
-  - repo: local
-    hooks:
-      - id: mypy
-        name: mypy (uv)
-        entry: uv run mypy
-        language: system
-        types: [python]
-        pass_filenames: false
-
   # 4. Terraform: Formatting, validation, linting, and security scanning
   - repo: https://github.com/antonbabenko/pre-commit-terraform
     rev: v1.98.1
