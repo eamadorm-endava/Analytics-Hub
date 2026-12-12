@@ -1,5 +1,11 @@
 from google.cloud import bigquery_analyticshub_v1
-from google.cloud.bigquery_analyticshub_v1.types import DataExchange, DiscoveryType
+from google.cloud.bigquery_analyticshub_v1.types import (
+    DataExchange,
+    DiscoveryType,
+    Listing,
+    Publisher,
+    DataProvider,
+)
 from google.api_core.exceptions import AlreadyExists, NotFound
 from google.protobuf.field_mask_pb2 import FieldMask
 from typing import Optional
@@ -18,11 +24,13 @@ class AnalyticsHubAsyncClient:
     def client(
         self,
     ):
-        """
-        Async client needs to be instanciated on the same event loop, so it is required to create
-        a singleton during execution time instead of complication time.
+        """Lazily initialize and return the async Analytics Hub client.
 
-        Property allows to use method class as if they were attributes.
+        Instantiated on first access so it binds to the active event loop at
+        runtime rather than at import time.
+
+        Returns:
+            AnalyticsHubServiceAsyncClient instance.
         """
         if not self._client:
             self._client = bigquery_analyticshub_v1.AnalyticsHubServiceAsyncClient()
@@ -33,16 +41,16 @@ class AnalyticsHubAsyncClient:
     async def list_data_exchanges(
         self, project_id: str, location: str
     ) -> list[DataExchange]:
-        """
-        List all the data exchanges created in a project, under a specific location (GCP Region)
-        It is required to have the permission: analyticshub.dataExchanges.list
+        """List all data exchanges in a GCP project and location.
+
+        Requires the `analyticshub.dataExchanges.list` permission.
 
         Args:
-            project_id: str -> GCP project id where the data exchange is hosted
-            location: str -> GCP region where the data exchange is hosted
+            project_id: str -> GCP project ID hosting the data exchanges.
+            location: str -> GCP region where the data exchanges are hosted.
 
-        Return:
-            list[DataExchange]
+        Returns:
+            List of DataExchange objects found in the location.
         """
         logger.info(f"Listing data exchanges from {project_id = } in {location =}")
         parent = f"projects/{project_id}/locations/{location}"
@@ -71,20 +79,19 @@ class AnalyticsHubAsyncClient:
     async def get_data_exchange(
         self, project_id: str, location: str, data_exchange_id: str
     ) -> Optional[DataExchange]:
-        """
-        Return a DataExchange object. Useful to know whether a data exchange is public or private.
+        """Retrieve a data exchange by ID.
 
-        If a data exchange is public, it can be queried without extra permission. If private, it is required the
-        roles/analyticshub.subscriber permission
+        Public data exchanges can be queried without extra permissions; private
+        ones require the `roles/analyticshub.subscriber` role.
 
         Args:
-            project_id: str
-            location: str
-            data_exchange_id: str
+            project_id: str -> GCP project ID hosting the data exchange.
+            location: str -> GCP region where the data exchange is hosted.
+            data_exchange_id: str -> ID of the data exchange to retrieve.
 
-        Return: DataExchange if found
+        Returns:
+            The DataExchange if found, otherwise None.
         """
-        # Initialize request argument(s)
         name = f"projects/{project_id}/locations/{location}/dataExchanges/{data_exchange_id}"
         logger.info(f"Getting data exchange: {name}")
 
@@ -121,20 +128,23 @@ class AnalyticsHubAsyncClient:
         documentation: Optional[str] = None,
         discovery_type: DiscoveryType = DiscoveryType.DISCOVERY_TYPE_PRIVATE,
     ) -> DataExchange:
-        """
-        Create a data exchange. This do not create or link any shared dataset. It only creates the data exchange container.
+        """Create a data exchange container without creating or linking datasets.
+
+        If the data exchange already exists, returns the existing one instead.
 
         Args:
-            project_id: str -> GCP Project Id where the data exchange is going to be created
-            location: str -> GCP region where the data exchange will be created
-            data_exchange_id:str -> ID of the data exchange to create
-            display_name:str -> Human-readable display name of the data exchange
-            description: str -> Description of the data exchange
-            primary_contact: str -> Email or URL of the primary point of contact of the data exchange.
-            documentation: str -> Documentation describing the data exchange
-            discovery_type: DiscoveryType -> Either DiscoveryType.DISCOVERY_TYPE_PRIVATE or DiscoveryType.DISCOVERY_TYPE_PUBLIC
+            project_id: str -> GCP project ID where the data exchange will be created.
+            location: str -> GCP region where the data exchange will be created.
+            data_exchange_id: str -> ID of the data exchange to create.
+            display_name: str -> Human-readable display name of the data exchange.
+            description: Optional[str] -> Short description of the data exchange.
+            primary_contact: Optional[str] -> Email or URL of the primary point of contact.
+            documentation: Optional[str] -> Documentation describing the data exchange.
+            discovery_type: DiscoveryType -> Visibility type (`DISCOVERY_TYPE_PRIVATE` or
+                `DISCOVERY_TYPE_PUBLIC`).
 
-        Return: DataExchange
+        Returns:
+            The created or existing DataExchange.
         """
 
         parent = f"projects/{project_id}/locations/{location}"
@@ -182,6 +192,28 @@ class AnalyticsHubAsyncClient:
         documentation: Optional[str] = None,
         discovery_type: Optional[DiscoveryType] = None,
     ) -> DataExchange:
+        """Update one or more fields of an existing data exchange.
+
+        At least one optional field must be provided.
+
+        Args:
+            project_id: str -> GCP project ID hosting the data exchange.
+            location: str -> GCP region where the data exchange is hosted.
+            data_exchange_id: str -> ID of the data exchange to update.
+            display_name: Optional[str] -> New human-readable display name.
+            description: Optional[str] -> New description of the data exchange.
+            primary_contact: Optional[str] -> New email or URL of the primary point of contact.
+            documentation: Optional[str] -> New documentation describing the data exchange.
+            discovery_type: Optional[DiscoveryType] -> New visibility type (`DISCOVERY_TYPE_PRIVATE` or
+                `DISCOVERY_TYPE_PUBLIC`).
+
+        Returns:
+            The updated DataExchange.
+
+        Raises:
+            ValueError: If no fields to update are provided or the data exchange
+                is not found.
+        """
         name = f"projects/{project_id}/locations/{location}/dataExchanges/{data_exchange_id}"
         logger.info(f"Updating data exchange: {name}")
 
@@ -232,15 +264,12 @@ class AnalyticsHubAsyncClient:
         location: str,
         data_exchange_id: str,
     ) -> None:
-        """
-        Delete a data exchange
+        """Delete a data exchange.
 
         Args:
-            project_id: The GCP project id that host the data exchange
-            location: The GCP Region where the data exchange was created
-            data_exchange_id: The ID of the data exchange to be deleted
-
-        Return None
+            project_id: str -> GCP project ID hosting the data exchange.
+            location: str -> GCP region where the data exchange was created.
+            data_exchange_id: str -> ID of the data exchange to delete.
         """
         name = f"projects/{project_id}/locations/{location}/dataExchanges/{data_exchange_id}"
 
@@ -254,4 +283,283 @@ class AnalyticsHubAsyncClient:
 
         except Exception as e:
             logger.error(f"There was en error deleting the data exchange: {name}. {e}")
+            raise
+
+    async def list_listings(
+        self,
+        project_id: str,
+        location: str,
+        data_exchange_id: str,
+    ) -> list[Listing]:
+        """List all listings inside a data exchange.
+
+        Requires the Analytics Hub Subscriber role to view and subscribe to
+        listings.
+
+        Args:
+            project_id: str -> GCP project ID hosting the data exchange.
+            location: str -> GCP region where the data exchange was created.
+            data_exchange_id: str -> ID of the data exchange whose listings to list.
+
+        Returns:
+            List of Listing objects in the data exchange.
+
+        Raises:
+            ValueError: If the data exchange is not found.
+        """
+        parent = f"projects/{project_id}/locations/{location}/dataExchanges/{data_exchange_id}"
+        logger.info(f"List listings from {parent}")
+
+        request = bigquery_analyticshub_v1.ListListingsRequest(parent=parent)
+
+        listings = []
+
+        try:
+            page_result = await self.client.list_listings(request=request)
+
+            async for listing in page_result:
+                listings.append(listing)
+
+            logger.info("Listings retrieved successfully")
+            return listings
+
+        except NotFound:
+            logger.error(f"Data exchange {parent} not found")
+            raise ValueError(f"Data exchange {parent} not found")
+
+        except Exception as e:
+            logger.error(
+                f"There was an error when trying to list the listings from data exchange {parent}. {e}"
+            )
+            raise
+
+    async def get_listing(
+        self,
+        project_id: str,
+        location: str,
+        data_exchange_id: str,
+        listing_id: str,
+    ) -> Optional[Listing]:
+        """Retrieve a listing from a data exchange.
+
+        Args:
+            project_id: str -> GCP project ID hosting the data exchange.
+            location: str -> GCP region where the data exchange was created.
+            data_exchange_id: str -> ID of the parent data exchange.
+            listing_id: str -> ID of the listing to retrieve.
+
+        Returns:
+            The Listing if found, otherwise None.
+
+        Raises:
+            ValueError: If an unexpected error occurs while retrieving the
+                listing.
+        """
+        name = f"projects/{project_id}/locations/{location}/dataExchanges/{data_exchange_id}/listings/{listing_id}"
+        logger.info(f"Getting Listing {name}")
+
+        request = bigquery_analyticshub_v1.GetListingRequest(name=name)
+
+        try:
+            listing = await self.client.get_listing(request=request)
+            logger.info(f"Listing {name} retrieved successfully")
+
+            return listing
+
+        except NotFound:
+            logger.warning(f"Listing {name} not found")
+            return
+
+        except Exception as e:
+            logger.error(f"There was an error getting the Listing {name}. {e}")
+            raise ValueError(f"There was an error getting the Listing {name}. {e}")
+
+    async def subscribe_listing(
+        self,
+        destination_project_id: str,
+        destination_dataset_id: str,
+        destination_location: str,
+        host_project_id: str,
+        host_location: str,
+        data_exchange_id: str,
+        listing_id: str,
+    ) -> str:
+        """Subscribe to a listing by creating a linked dataset in the destination project.
+
+        The listing and destination dataset must be in the same location. If the
+        subscription already exists, returns the linked dataset path.
+
+        Required roles:
+            - Destination project: BigQuery Data Editor, Analytics Hub
+              Subscription Owner, BigQuery Job User.
+            - Host project: Analytics Hub Subscriber (on the listing, data
+              exchange, or project).
+
+        Args:
+            destination_project_id: str -> GCP project ID where the linked dataset will
+                be created.
+            destination_dataset_id: str -> ID for the linked BigQuery dataset.
+            destination_location: str -> GCP region for the linked dataset.
+            host_project_id: str -> GCP project ID hosting the listing.
+            host_location: str -> GCP region where the listing is hosted.
+            data_exchange_id: str -> ID of the data exchange containing the listing.
+            listing_id: str -> ID of the listing to subscribe to.
+
+        Returns:
+            Resource path of the linked dataset
+            (`projects/{destination_project_id}/datasets/{destination_dataset_id}`).
+
+        Raises:
+            ValueError: If the listing is not found.
+        """
+
+        # Initialize request argument(s)
+        destination_dataset = bigquery_analyticshub_v1.DestinationDataset()
+        destination_dataset.dataset_reference.dataset_id = destination_dataset_id
+        destination_dataset.dataset_reference.project_id = destination_project_id
+        destination_dataset.location = destination_location
+
+        name = f"projects/{host_project_id}/locations/{host_location}/dataExchanges/{data_exchange_id}/listings/{listing_id}"
+        logger.info(f"Subscribing to the listing {name}")
+
+        request = bigquery_analyticshub_v1.SubscribeListingRequest(
+            destination_dataset=destination_dataset,
+            name=name,
+        )
+
+        try:
+            await self.client.subscribe_listing(request=request)
+            logger.info(f"Subscription to listing {name} was created successfully")
+            return (
+                f"projects/{destination_project_id}/datasets/{destination_dataset_id}"
+            )
+
+        except AlreadyExists:
+            logger.warning(
+                f"The subscription to the listing {name} already exists."
+                f"The linked dataset id is: '{destination_project_id}.{destination_location}.{destination_dataset_id}'"
+            )
+            return (
+                f"projects/{destination_project_id}/datasets/{destination_dataset_id}"
+            )
+
+        except NotFound:
+            logger.error(f"Listing {name} not found")
+            raise ValueError(f"Listing {name} not found")
+
+        except Exception as e:
+            logger.error(f"There was an error subscribing to listing {name}. {e}")
+            raise
+
+    async def create_listing(
+        self,
+        project_id: str,
+        location: str,
+        data_exchange_id: str,
+        dataset_id: str,
+        listing_id: str,
+        display_name: str,
+        description: Optional[str] = None,
+        primary_contact: Optional[str] = None,
+        documentation: Optional[str] = None,
+        data_provider: Optional[DataProvider] = None,
+        categories: Optional[
+            list[Listing.Category]
+        ] = None,  # up to five categories, see https://docs.cloud.google.com/python/docs/reference/analyticshub/latest/google.cloud.bigquery_analyticshub_v1.types.Listing.Category
+        publisher: Optional[
+            Publisher
+        ] = None,  # see https://docs.cloud.google.com/python/docs/reference/analyticshub/latest/google.cloud.bigquery_data_exchange_v1beta1.types.Publisher
+        request_access: Optional[str] = None,
+    ) -> Listing:
+        """Create a listing in a data exchange backed by a BigQuery dataset.
+
+        Args:
+            project_id: str -> GCP project ID hosting both the dataset and data exchange.
+            location: str -> GCP region of the data exchange.
+            data_exchange_id: str -> ID of the data exchange where the listing is created.
+            dataset_id: str -> BigQuery dataset ID to publish as a listing.
+            listing_id: str -> ID of the listing to create.
+            display_name: str -> Human-readable display name of the listing.
+            description: Optional[str] -> Short description of the listing.
+            primary_contact: Optional[str] -> Email or URL of the primary point of contact.
+            documentation: Optional[str] -> Documentation describing the listing.
+            data_provider: Optional[DataProvider] -> Details of the data provider owning the source data.
+            categories: Optional[list[Listing.Category]] -> Categories classifying the listing (up to five).
+            publisher: Optional[Publisher] -> Publisher details for the listing.
+            request_access: Optional[str] -> Email or URL subscribers can use to request access
+                (max 1000 bytes).
+
+        Returns:
+            The created Listing.
+        """
+
+        dataset_path = f"projects/{project_id}/datasets/{dataset_id}"
+        data_exchange = f"projects/{project_id}/locations/{location}/dataExchanges/{data_exchange_id}"
+
+        logger.info(f"Creating listing from dataset: {dataset_path}")
+        logger.info(f"Data exchange to be used to create the listing: {data_exchange}")
+
+        listing = bigquery_analyticshub_v1.Listing(
+            bigquery_dataset=Listing.BigQueryDatasetSource(dataset=dataset_path),
+            display_name=display_name,
+            description=description,
+            primary_contact=primary_contact,
+            documentation=documentation,
+            data_provider=data_provider,
+            categories=categories,
+            publisher=publisher,
+            request_access=request_access,
+        )
+
+        request = bigquery_analyticshub_v1.CreateListingRequest(
+            parent=data_exchange, listing_id=listing_id, listing=listing
+        )
+
+        try:
+            listing = await self.client.create_listing(request=request)
+            logger.info(
+                f"Listing {data_exchange}/listings/{listing_id} created successfully"
+            )
+            return listing
+
+        # Here it is not useful to return the listing id after an AlreadyExists exception because it is possible that they want to create
+        # the same listing but with another dataset_id, in which case should raise an error.
+        except Exception as e:
+            logger.error(
+                f"There was an error creating the listing: {listing_id} under the data_exchange: {data_exchange}. {e}"
+            )
+            raise
+
+    async def delete_listing(
+        self,
+        project_id: str,
+        location: str,
+        data_exchange_id: str,
+        listing_id: str,
+    ) -> None:
+        """Delete a listing from a data exchange.
+
+        Args:
+            project_id: str -> GCP project ID hosting the data exchange.
+            location: str -> GCP region where the data exchange is hosted.
+            data_exchange_id: str -> ID of the parent data exchange.
+            listing_id: str -> ID of the listing to delete.
+
+        Raises:
+            NotFound: If the listing does not exist.
+        """
+        name = f"projects/{project_id}/locations/{location}/dataExchanges/{data_exchange_id}/listings/{listing_id}"
+        logger.warning(f"Listing Id to be deleted: {listing_id}")
+        request = bigquery_analyticshub_v1.DeleteListingRequest(name=name)
+
+        try:
+            await self.client.delete_listing(request=request)
+            logger.info(f"Listing Id: {name} successfully deleted")
+
+        except NotFound:
+            logger.error(f"Listing id {name} not found")
+            raise
+
+        except Exception as e:
+            logger.error(f"Error during the deletion of listing id: {name}. {e}")
             raise
