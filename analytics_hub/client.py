@@ -530,6 +530,97 @@ class AnalyticsHubAsyncClient:
             )
             raise
 
+    async def update_listing(
+        self,
+        project_id: str,
+        location: str,
+        data_exchange_id: str,
+        listing_id: str,
+        display_name: Optional[str] = None,
+        description: Optional[str] = None,
+        primary_contact: Optional[str] = None,
+        documentation: Optional[str] = None,
+        data_provider: Optional[DataProvider] = None,
+        categories: Optional[list[Listing.Category]] = None,
+        publisher: Optional[Publisher] = None,
+        request_access: Optional[str] = None,
+        discovery_type: Optional[DiscoveryType] = None,
+    ) -> Listing:
+        """Update one or more fields of an existing listing.
+
+        At least one optional field must be provided.
+
+        Args:
+            project_id: str -> GCP project ID hosting the data exchange.
+            location: str -> GCP region where the data exchange is hosted.
+            data_exchange_id: str -> ID of the parent data exchange.
+            listing_id: str -> ID of the listing to update.
+            display_name: Optional[str] -> New human-readable display name.
+            description: Optional[str] -> New description of the listing.
+            primary_contact: Optional[str] -> New email or URL of the primary point of contact.
+            documentation: Optional[str] -> New documentation describing the listing.
+            data_provider: Optional[DataProvider] -> New data provider details.
+            categories: Optional[list[Listing.Category]] -> New categories classifying the listing (up to five).
+            publisher: Optional[Publisher] -> New publisher details for the listing.
+            request_access: Optional[str] -> New email or URL to request access (max 1000 bytes).
+            discovery_type: Optional[DiscoveryType] -> New visibility type (`DISCOVERY_TYPE_PRIVATE` or
+                `DISCOVERY_TYPE_PUBLIC`).
+
+        Returns:
+            The updated Listing.
+
+        Raises:
+            ValueError: If no fields to update are provided or the listing
+                is not found.
+        """
+        name = f"projects/{project_id}/locations/{location}/dataExchanges/{data_exchange_id}/listings/{listing_id}"
+        logger.info(f"Updating listing: {name}")
+
+        optional_values = {
+            "display_name": display_name,
+            "description": description,
+            "primary_contact": primary_contact,
+            "documentation": documentation,
+            "data_provider": data_provider,
+            "categories": categories,
+            "publisher": publisher,
+            "request_access": request_access,
+            "discovery_type": discovery_type,
+        }
+
+        values_to_change = {k: v for k, v in optional_values.items() if v is not None}
+
+        if not values_to_change:
+            logger.error("There are no values to update")
+            raise ValueError(
+                f"One of the following values must be specified: {', '.join(optional_values.keys())}"
+            )
+
+        logger.debug(f"Values to update: {values_to_change}")
+        listing = Listing(name=name, **values_to_change)
+        update_mask = FieldMask(paths=list(values_to_change.keys()))
+
+        request = bigquery_analyticshub_v1.UpdateListingRequest(
+            listing=listing,
+            update_mask=update_mask,
+        )
+
+        try:
+            new_listing = await self.client.update_listing(request=request)
+            logger.info("The listing was updated successfully")
+
+            return new_listing
+
+        except NotFound:
+            logger.error(f"Listing: {name} was not found.")
+            raise ValueError(f"Listing: {name} was not found.")
+
+        except Exception as e:
+            logger.error(
+                f"There was an error updating the listing: {listing.name}. {e}"
+            )
+            raise
+
     async def delete_listing(
         self,
         project_id: str,
