@@ -5,10 +5,11 @@ from google.cloud.bigquery_analyticshub_v1.types import (
     Listing,
     Publisher,
     DataProvider,
+    Subscription,
 )
 from google.api_core.exceptions import AlreadyExists, NotFound
 from google.protobuf.field_mask_pb2 import FieldMask
-from typing import Optional
+from typing import Optional, Union
 from loguru import logger
 
 
@@ -39,36 +40,55 @@ class AnalyticsHubAsyncClient:
         return self._client
 
     async def list_data_exchanges(
-        self, project_id: str, location: str
-    ) -> list[DataExchange]:
-        """List all data exchanges in a GCP project and location.
+        self,
+        project_id: str,
+        location: str,
+        page_size: int = 100,
+        page_token: Optional[str] = None,
+    ) -> dict[str, Union[list[DataExchange], Optional[str]]]:
+        """List a page of data exchanges in a GCP project and location.
 
         Requires the `analyticshub.dataExchanges.list` permission.
 
         Args:
             project_id: str -> GCP project ID hosting the data exchanges.
             location: str -> GCP region where the data exchanges are hosted.
+            page_size: int -> Maximum number of data exchanges to return per page (defaults to 100).
+            page_token: Optional[str] -> Page token returned by a previous request.
 
         Returns:
-            List of DataExchange objects found in the location.
+            Dictionary with keys:
+                - `data_exchanges`: list[DataExchange] -> Data exchanges in the current page.
+                - `next_page_token`: Optional[str] -> Token for the next page, or None if no more pages.
         """
         logger.info(f"Listing data exchanges from {project_id = } in {location =}")
         parent = f"projects/{project_id}/locations/{location}"
 
+        optional_values = {
+            "page_size": page_size,
+            "page_token": page_token,
+        }
+        optional_values = {
+            param: val for param, val in optional_values.items() if val is not None
+        }
+
         # Initialize request argument(s)
         request = bigquery_analyticshub_v1.ListDataExchangesRequest(
             parent=parent,
+            **optional_values,
         )
 
         try:
             page_result = await self.client.list_data_exchanges(request=request)
+
+            data_exchanges = list(page_result.data_exchanges)
+            next_page_token = page_result.next_page_token or None
+
             logger.info("Data exchanges retrieved successfully")
-
-            data_exchanges = []
-            async for data_exchange in page_result:
-                data_exchanges.append(data_exchange)
-
-            return data_exchanges
+            return {
+                "data_exchanges": data_exchanges,
+                "next_page_token": next_page_token,
+            }
 
         except Exception as e:
             logger.error(
@@ -290,8 +310,10 @@ class AnalyticsHubAsyncClient:
         project_id: str,
         location: str,
         data_exchange_id: str,
-    ) -> list[Listing]:
-        """List all listings inside a data exchange.
+        page_size: int = 100,
+        page_token: Optional[str] = None,
+    ) -> dict[str, Union[list[Listing], Optional[str]]]:
+        """List a page of listings inside a data exchange.
 
         Requires the Analytics Hub Subscriber role to view and subscribe to
         listings.
@@ -300,9 +322,13 @@ class AnalyticsHubAsyncClient:
             project_id: str -> GCP project ID hosting the data exchange.
             location: str -> GCP region where the data exchange was created.
             data_exchange_id: str -> ID of the data exchange whose listings to list.
+            page_size: int -> Maximum number of listings to return per page (defaults to 100).
+            page_token: Optional[str] -> Page token returned by a previous request.
 
         Returns:
-            List of Listing objects in the data exchange.
+            Dictionary with keys:
+                - `listings`: list[Listing] -> Listings in the current page.
+                - `next_page_token`: Optional[str] -> Token for the next page, or None if no more pages.
 
         Raises:
             ValueError: If the data exchange is not found.
@@ -310,18 +336,30 @@ class AnalyticsHubAsyncClient:
         parent = f"projects/{project_id}/locations/{location}/dataExchanges/{data_exchange_id}"
         logger.info(f"List listings from {parent}")
 
-        request = bigquery_analyticshub_v1.ListListingsRequest(parent=parent)
+        optional_values = {
+            "page_size": page_size,
+            "page_token": page_token,
+        }
+        optional_values = {
+            param: val for param, val in optional_values.items() if val is not None
+        }
 
-        listings = []
+        request = bigquery_analyticshub_v1.ListListingsRequest(
+            parent=parent,
+            **optional_values,
+        )
 
         try:
             page_result = await self.client.list_listings(request=request)
 
-            async for listing in page_result:
-                listings.append(listing)
+            listings = list(page_result.listings)
+            next_page_token = page_result.next_page_token or None
 
             logger.info("Listings retrieved successfully")
-            return listings
+            return {
+                "listings": listings,
+                "next_page_token": next_page_token,
+            }
 
         except NotFound:
             logger.error(f"Data exchange {parent} not found")
@@ -372,7 +410,101 @@ class AnalyticsHubAsyncClient:
 
         except Exception as e:
             logger.error(f"There was an error getting the Listing {name}. {e}")
-            raise ValueError(f"There was an error getting the Listing {name}. {e}")
+            raise
+
+    async def get_subscription(
+        self,
+        project_id: str,
+        location: str,
+        subscription_id: str,
+    ) -> Optional[Subscription]:
+        """Retrieve a subscription by ID.
+
+        Args:
+            project_id: str -> Subscriber GCP project ID hosting the subscription.
+            location: str -> GCP region where the subscription is hosted.
+            subscription_id: str -> ID of the subscription to retrieve.
+
+        Returns:
+            The Subscription if found, otherwise None.
+        """
+        name = f"projects/{project_id}/locations/{location}/subscriptions/{subscription_id}"
+        logger.info(f"Getting Subscription {name}")
+
+        request = bigquery_analyticshub_v1.GetSubscriptionRequest(name=name)
+
+        try:
+            subscription = await self.client.get_subscription(request=request)
+            logger.info(f"Subscription {name} retrieved successfully")
+
+            return subscription
+
+        except NotFound:
+            logger.warning(f"Subscription {name} not found")
+            return
+
+        except Exception as e:
+            logger.error(f"There was an error getting the Subscription {name}. {e}")
+            raise
+
+    async def list_subscriptions(
+        self,
+        project_id: str,
+        location: str,
+        filter: Optional[str] = None,
+        page_size: int = 100,
+        page_token: Optional[str] = None,
+    ) -> dict[str, Union[list[Subscription], Optional[str]]]:
+        """List a page of subscriptions to data exchanges or listings in a project and location.
+
+        Args:
+            project_id: str -> Subscriber GCP project ID hosting the subscriptions.
+            location: str -> GCP region where the subscriptions are hosted.
+            filter: Optional[str] -> Filter expression using the full resource name
+                of a `listing` or `data_exchange` (or a double-quoted literal matched against both). Examples:
+                - 'listing="projects/project_id/locations/location/dataExchanges/data_exchange_id/listings/listing_id"'
+                - 'data_exchange="projects/project_id/locations/location/dataExchanges/data_exchange_id"'
+                - '"projects/project_id/locations/location/dataExchanges/data_exchange_id/listings/listing_id"'
+                - '"projects/project_id/locations/location/dataExchanges/data_exchange_id"'
+            page_size: int -> Maximum number of subscriptions to return per page (defaults to 100).
+            page_token: Optional[str] -> Page token returned by a previous request.
+
+        Returns:
+            Dictionary with keys:
+                - `subscriptions`: list[Subscription] -> Subscriptions in the current page.
+                - `next_page_token`: Optional[str] -> Token for the next page, or None if no more pages.
+        """
+        parent = f"projects/{project_id}/locations/{location}"
+        logger.info(f"Listing subscriptions under {parent}")
+
+        optional_values = {
+            "filter": filter,
+            "page_size": page_size,
+            "page_token": page_token,
+        }
+
+        optional_values = {
+            param: val for param, val in optional_values.items() if val is not None
+        }
+
+        request = bigquery_analyticshub_v1.ListSubscriptionsRequest(
+            parent=parent, **optional_values
+        )
+
+        try:
+            page_result = await self.client.list_subscriptions(request=request)
+
+            subscriptions = list(page_result.subscriptions)
+            next_page_token = page_result.next_page_token or None
+
+            logger.info("Subscriptions retrieved successfully")
+            return {"subscriptions": subscriptions, "next_page_token": next_page_token}
+
+        except Exception as e:
+            logger.error(
+                f"There was an error listing subscriptions under {parent}. {e}"
+            )
+            raise
 
     async def subscribe_listing(
         self,
@@ -383,11 +515,14 @@ class AnalyticsHubAsyncClient:
         host_location: str,
         data_exchange_id: str,
         listing_id: str,
-    ) -> str:
+    ) -> Subscription:
         """Subscribe to a listing by creating a linked dataset in the destination project.
 
-        The listing and destination dataset must be in the same location. If the
-        subscription already exists, returns the linked dataset path.
+        The listing and destination dataset must be in the same location.
+        `destination_dataset_id` must not be previously created, even if empty,
+        otherwise GCP raises `AlreadyExists`. If a subscription for the same
+        listing and `destination_dataset_id` already exists, returns that
+        existing `Subscription`.
 
         Required roles:
             - Destination project: BigQuery Data Editor, Analytics Hub
@@ -406,11 +541,12 @@ class AnalyticsHubAsyncClient:
             listing_id: str -> ID of the listing to subscribe to.
 
         Returns:
-            Resource path of the linked dataset
-            (`projects/{destination_project_id}/datasets/{destination_dataset_id}`).
+            The created or existing Subscription.
 
         Raises:
             ValueError: If the listing is not found.
+            AlreadyExists: If `destination_dataset_id` already exists as a
+                regular dataset or is linked to a different listing.
         """
 
         # Initialize request argument(s)
@@ -428,20 +564,49 @@ class AnalyticsHubAsyncClient:
         )
 
         try:
-            await self.client.subscribe_listing(request=request)
+            response = await self.client.subscribe_listing(request=request)
             logger.info(f"Subscription to listing {name} was created successfully")
-            return (
-                f"projects/{destination_project_id}/datasets/{destination_dataset_id}"
-            )
+            return response.subscription
 
         except AlreadyExists:
-            logger.warning(
-                f"The subscription to the listing {name} already exists."
-                f"The linked dataset id is: '{destination_project_id}.{destination_location}.{destination_dataset_id}'"
+            logger.debug(
+                f"Checking if a subscription to the listing {name} already exists "
+                f"for dataset '{destination_project_id}.{destination_dataset_id}'."
             )
-            return (
-                f"projects/{destination_project_id}/datasets/{destination_dataset_id}"
+
+            dataset_suffix = f"/datasets/{destination_dataset_id}"
+            next_page_token = None
+
+            while True:
+                result = await self.list_subscriptions(
+                    project_id=destination_project_id,
+                    location=destination_location,
+                    filter=f'listing="{name}"',
+                    page_token=next_page_token,
+                )
+
+                for subscription in result["subscriptions"]:
+                    linked_resources = []
+                    linked_resources.extend(subscription.linked_dataset_map.values())
+                    linked_resources.extend(subscription.linked_resources)
+
+                    for resource in linked_resources:
+                        if resource.linked_dataset.endswith(dataset_suffix):
+                            logger.warning(
+                                f"The subscription to the listing {name} already exists. "
+                                f"Linked dataset: 'projects/{destination_project_id}/datasets/{destination_dataset_id}'"
+                            )
+                            return subscription
+
+                next_page_token = result["next_page_token"]
+                if not next_page_token:
+                    break
+
+            logger.error(
+                f"Dataset '{destination_project_id}.{destination_dataset_id}' already exists "
+                f"and is not linked to listing {name}."
             )
+            raise
 
         except NotFound:
             logger.error(f"Listing {name} not found")
