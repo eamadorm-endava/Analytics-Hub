@@ -447,7 +447,7 @@ class AnalyticsHubAsyncClient:
             logger.error(f"There was an error getting the Subscription {name}. {e}")
             raise
 
-    async def list_subscriptions(
+    async def list_subscriber_subscriptions(
         self,
         project_id: str,
         location: str,
@@ -455,7 +455,7 @@ class AnalyticsHubAsyncClient:
         page_size: int = 100,
         page_token: Optional[str] = None,
     ) -> dict[str, Union[list[Subscription], Optional[str]]]:
-        """List a page of subscriptions to data exchanges or listings in a project and location.
+        """List a page of subscriptions owned by a subscriber project and location.
 
         Args:
             project_id: str -> Subscriber GCP project ID hosting the subscriptions.
@@ -475,7 +475,7 @@ class AnalyticsHubAsyncClient:
                 - `next_page_token`: Optional[str] -> Token for the next page, or None if no more pages.
         """
         parent = f"projects/{project_id}/locations/{location}"
-        logger.info(f"Listing subscriptions under {parent}")
+        logger.info(f"Listing subscriber subscriptions under {parent}")
 
         optional_values = {
             "filter": filter,
@@ -497,13 +497,162 @@ class AnalyticsHubAsyncClient:
             subscriptions = list(page_result.subscriptions)
             next_page_token = page_result.next_page_token or None
 
-            logger.info("Subscriptions retrieved successfully")
+            logger.info("Subscriber subscriptions retrieved successfully")
             return {"subscriptions": subscriptions, "next_page_token": next_page_token}
 
         except Exception as e:
             logger.error(
-                f"There was an error listing subscriptions under {parent}. {e}"
+                f"There was an error listing subscriber subscriptions under {parent}. {e}"
             )
+            raise
+
+    async def list_publisher_subscriptions(
+        self,
+        project_id: str,
+        location: str,
+        data_exchange_id: str,
+        listing_id: Optional[str] = None,
+        include_deleted_subscriptions: bool = False,
+        page_size: int = 100,
+        page_token: Optional[str] = None,
+    ) -> dict[str, Union[list[Subscription], Optional[str]]]:
+        """Lists all subscriptions on a given Data Exchange or Listing.
+
+        Args:
+            project_id: str -> Publisher GCP project ID hosting the data exchange.
+            location: str -> GCP region where the data exchange is hosted.
+            data_exchange_id: str -> ID of the data exchange.
+            listing_id: Optional[str] -> ID of the listing. If omitted, lists
+                subscriptions on the data exchange itself.
+            include_deleted_subscriptions: bool -> If True, includes deleted
+                subscriptions from the last 63 days (defaults to False).
+            page_size: int -> Maximum number of subscriptions to return per page (defaults to 100).
+            page_token: Optional[str] -> Page token returned by a previous request.
+
+        Returns:
+            Dictionary with keys:
+                - `subscriptions`: list[Subscription] -> Subscriptions in the current page.
+                - `next_page_token`: Optional[str] -> Token for the next page, or None if no more pages.
+
+        Raises:
+            ValueError: If the data exchange or listing is not found.
+        """
+        resource = f"projects/{project_id}/locations/{location}/dataExchanges/{data_exchange_id}"
+        if listing_id:
+            resource = f"{resource}/listings/{listing_id}"
+
+        logger.info(f"Listing publisher subscriptions for {resource}")
+
+        optional_values = {
+            "include_deleted_subscriptions": include_deleted_subscriptions,
+            "page_size": page_size,
+            "page_token": page_token,
+        }
+        optional_values = {
+            param: val for param, val in optional_values.items() if val is not None
+        }
+
+        request = bigquery_analyticshub_v1.ListSharedResourceSubscriptionsRequest(
+            resource=resource, **optional_values
+        )
+
+        try:
+            page_result = await self.client.list_shared_resource_subscriptions(
+                request=request
+            )
+
+            subscriptions = list(page_result.shared_resource_subscriptions)
+            next_page_token = page_result.next_page_token or None
+
+            logger.info("Publisher subscriptions retrieved successfully")
+            return {"subscriptions": subscriptions, "next_page_token": next_page_token}
+
+        except NotFound:
+            logger.error(f"Resource {resource} not found")
+            raise ValueError(f"Resource {resource} not found")
+
+        except Exception as e:
+            logger.error(
+                f"There was an error listing publisher subscriptions for {resource}. {e}"
+            )
+            raise
+
+    async def delete_subscription(
+        self,
+        project_id: str,
+        location: str,
+        subscription_id: str,
+    ) -> None:
+        """Delete a subscription (subscriber-side) and its linked dataset.
+
+        Waits for the long-running deletion operation to complete.
+
+        Args:
+            project_id: str -> Subscriber GCP project ID hosting the subscription.
+            location: str -> GCP region where the subscription is hosted.
+            subscription_id: str -> ID of the subscription to delete.
+
+        Raises:
+            NotFound: If the subscription does not exist.
+        """
+        name = f"projects/{project_id}/locations/{location}/subscriptions/{subscription_id}"
+        logger.warning(f"Subscription: {name} will be deleted.")
+
+        request = bigquery_analyticshub_v1.DeleteSubscriptionRequest(name=name)
+
+        try:
+            operation = await self.client.delete_subscription(request=request)
+            await operation.result()
+            logger.info(f"Subscription {name} deleted successfully")
+
+        except NotFound:
+            logger.error(f"Subscription {name} not found")
+            raise
+
+        except Exception as e:
+            logger.error(f"There was an error deleting the subscription {name}. {e}")
+            raise
+
+    async def revoke_subscription(
+        self,
+        project_id: str,
+        location: str,
+        subscription_id: str,
+        revoke_commercial: bool = False,
+    ) -> None:
+        """Revoke an active subscription (publisher-side access removal).
+
+        Cuts off subscriber query access immediately; the linked dataset remains
+        in the subscriber project until the subscriber deletes it.
+
+        Args:
+            project_id: str -> Subscriber GCP project ID hosting the subscription.
+            location: str -> GCP region where the subscription is hosted.
+            subscription_id: str -> ID of the subscription to revoke.
+            revoke_commercial: bool -> Must be True to revoke a commercial
+                subscription (defaults to False).
+
+        Raises:
+            NotFound: If the subscription does not exist.
+        """
+        name = f"projects/{project_id}/locations/{location}/subscriptions/{subscription_id}"
+        logger.warning(f"Subscription: {name} will be revoked.")
+
+        request = bigquery_analyticshub_v1.RevokeSubscriptionRequest(
+            name=name,
+            revoke_commercial=revoke_commercial,
+        )
+
+        try:
+            await self.client.revoke_subscription(request=request)
+            logger.info(f"Subscription {name} revoked successfully")
+
+        except NotFound:
+            logger.error(f"Subscription {name} not found")
+            raise
+
+        except Exception as e:
+            logger.error(f"There was an error revoking the subscription {name}. {e}")
             raise
 
     async def subscribe_listing(
@@ -578,7 +727,7 @@ class AnalyticsHubAsyncClient:
             next_page_token = None
 
             while True:
-                result = await self.list_subscriptions(
+                result = await self.list_subscriber_subscriptions(
                     project_id=destination_project_id,
                     location=destination_location,
                     filter=f'listing="{name}"',
