@@ -15,7 +15,7 @@ from loguru import logger
 class AnalyticsHubAsyncClient:
     """
     Code adapted from: https://github.com/googleapis/google-cloud-python/tree/main/packages/google-cloud-bigquery-analyticshub
-    and https://docs.cloud.google.com/python/docs/reference/analyticshub/latest/google.cloud.bigquery_data_exchange_v1beta1.services.analytics_hub_service.AnalyticsHubServiceAsyncClient
+    and https://docs.cloud.google.com/python/docs/reference/analyticshub/latest/google.cloud.bigquery_analyticshub_v1.services.analytics_hub_service.AnalyticsHubServiceAsyncClient
     """
 
     _client = None
@@ -468,7 +468,7 @@ class AnalyticsHubAsyncClient:
         ] = None,  # up to five categories, see https://docs.cloud.google.com/python/docs/reference/analyticshub/latest/google.cloud.bigquery_analyticshub_v1.types.Listing.Category
         publisher: Optional[
             Publisher
-        ] = None,  # see https://docs.cloud.google.com/python/docs/reference/analyticshub/latest/google.cloud.bigquery_data_exchange_v1beta1.types.Publisher
+        ] = None,  # see https://docs.cloud.google.com/python/docs/reference/analyticshub/latest/google.cloud.bigquery_analyticshub_v1.types.Publisher
         request_access: Optional[str] = None,
     ) -> Listing:
         """Create a listing in a data exchange backed by a BigQuery dataset.
