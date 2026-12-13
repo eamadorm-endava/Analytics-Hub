@@ -8,11 +8,13 @@ dependencies = []
 
 [dependency-groups]
 analytics-hub = [
-    "google-cloud-bigquery-data-exchange>=0.9.1",
+    "google-cloud-bigquery-analyticshub>=0.9.1",
     "loguru>=0.8.0",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
 ]
 dev = [
     "ipykernel>=7.4.0",
+    "pre-commit>=4.7.0",
+    "ruff>=0.17.7",
 ]
